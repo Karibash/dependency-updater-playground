@@ -1,4 +1,4 @@
-const chalk = require('chalk');
+const { default: chalk } = require('chalk');
 const createDebug = require('debug');
 const chunk = require('lodash/chunk');
 const ms = require('ms');
