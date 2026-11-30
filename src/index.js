@@ -1,4 +1,4 @@
-const chalk = require('chalk');
+const chalk = require('chalk'); // colours for the terminal
 const createDebug = require('debug');
 const chunk = require('lodash/chunk');
 const ms = require('ms');
