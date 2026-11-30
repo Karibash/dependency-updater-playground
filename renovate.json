@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":automergeMinor", "helpers:pinGitHubActionDigests"],
+  "separateMinorPatch": true,
+  "labels": ["dependencies"],
+  "packageRules": [
+    { "matchUpdateTypes": ["patch", "pin", "pinDigest", "digest"], "groupName": "patch updates" },
+    { "matchUpdateTypes": ["minor"], "groupName": "minor updates" },
+    { "matchUpdateTypes": ["major"], "groupName": "major updates" }
+  ]
+}
