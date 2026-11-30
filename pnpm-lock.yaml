@@ -198,8 +198,8 @@ importers:
         specifier: 6.3.0
         version: 6.3.0
       uuid:
-        specifier: 3.4.0
-        version: 3.4.0
+        specifier: 14.0.3
+        version: 14.0.3
 
 packages:
 
@@ -225,9 +225,8 @@ packages:
     resolution: {integrity: sha512-b39TBaTSfV6yBrapU89p5fKekE2m/NwnDocOVruQFS1/veMgdzuPcnOM34M6CwxW8jH/lxEa5rBoDeUwu5HHTw==}
     hasBin: true
 
-  uuid@3.4.0:
-    resolution: {integrity: sha512-HjSDRw6gZE5JMggctHBcjVak08+KEVhSIiDzFnT9S9aegmp85S/bReBVTb4QTFaRNptJ9kuYaNhnbNEOkbKb/A==}
-    deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+  uuid@14.0.3:
+    resolution: {integrity: sha512-Sc5u1VVln93y1Xnz4R+CunOZc7R9LUcTmhj7Rc7Eg3HVcf7rVn2FOoa812fe0W8p3jD7xeoGSYbfqCGGH2B6xw==}
     hasBin: true
 
 snapshots:
@@ -244,4 +243,4 @@ snapshots:
 
   semver@6.3.0: {}
 
-  uuid@3.4.0: {}
+  uuid@14.0.3: {}
