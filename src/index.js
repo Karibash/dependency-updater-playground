@@ -2,7 +2,7 @@ const createDebug = require('debug');
 const chunk = require('lodash/chunk');
 const ms = require('ms');
 const semver = require('semver');
-const uuidv4 = require('uuid/v4');
+const { v4: uuidv4 } = require('uuid');
 
 const debug = createDebug('playground');
 
