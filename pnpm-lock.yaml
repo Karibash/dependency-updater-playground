@@ -198,8 +198,8 @@ importers:
         specifier: 2.1.3
         version: 2.1.3
       semver:
-        specifier: 6.3.2
-        version: 6.3.2
+        specifier: 7.8.6
+        version: 7.8.6
       uuid:
         specifier: 3.4.0
         version: 3.4.0
@@ -240,8 +240,9 @@ packages:
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
 
-  semver@6.3.2:
-    resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
+    engines: {node: '>=10'}
     hasBin: true
 
   supports-color@7.2.0:
@@ -282,7 +283,7 @@ snapshots:
 
   ms@2.1.3: {}
 
-  semver@6.3.2: {}
+  semver@7.8.6: {}
 
   supports-color@7.2.0:
     dependencies:
