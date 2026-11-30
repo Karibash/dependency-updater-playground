@@ -1,3 +1,4 @@
+const chalk = require('chalk');
 const createDebug = require('debug');
 const chunk = require('lodash/chunk');
 const ms = require('ms');
@@ -22,4 +23,7 @@ const pages = (items, size) => chunk(items, size);
 /** The number of milliseconds a duration such as `2h` stands for. */
 const milliseconds = (duration) => ms(duration);
 
-module.exports = { newId, isNewer, pages, milliseconds };
+/** A message marked as a success, for a terminal. */
+const success = (message) => chalk.green(message);
+
+module.exports = { newId, isNewer, pages, milliseconds, success };
