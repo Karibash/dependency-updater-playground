@@ -30,7 +30,7 @@ jobs:
       checks: read
       statuses: read
     outputs:
-      session: ${{ steps.session.outputs.exists }}
+      decision: ${{ steps.state.outputs.decision }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -52,11 +52,19 @@ jobs:
         with:
           node-version: 24
 
-      - name: Create the directory of the session
-        run: mkdir -p "${RUNNER_TEMP}/dependency-updater"
+      # Reads the pull request and the logs of its failed checks. Claude is not running yet,
+      # and is not started when there is nothing to do, for example because other checks of
+      # the pull request are still running.
+      - name: Read the state
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: node .claude-marketplace/plugins/dependency-updater/scripts/fetch-state.ts "${HEAD_BRANCH}" --output "${RUNNER_TEMP}/dependency-updater"
 
       - name: Prepare
         id: claude
+        if: steps.state.outputs.decision == 'proceed'
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,8 +75,8 @@ jobs:
           # The run that failed was started by the App that pushed the branch.
           allowed_bots: ${{ vars.DEPENDENCY_UPDATER_APP_SLUG }}
           prompt: |
-            The checks of the pull request of the branch ${{ github.event.workflow_run.head_branch }} of ${{ github.repository }} failed. Deal with it with the dependency-updater:fix skill.
-            Its arguments: ${{ github.event.workflow_run.head_branch }} --output ${{ runner.temp }}/dependency-updater
+            The checks of a dependency update pull request of ${{ github.repository }} failed. Deal with it with the dependency-updater:fix skill.
+            Its arguments: --session ${{ runner.temp }}/dependency-updater
           claude_args: |
             --plugin-dir "${{ github.workspace }}/.claude-marketplace/plugins/dependency-updater"
             --add-dir "${{ runner.temp }}/dependency-updater"
@@ -83,17 +91,8 @@ jobs:
           path: ${{ steps.claude.outputs.execution_file }}
           retention-days: 1
 
-      # There is no session when the skill found nothing to do, for example
-      # because other checks of the pull request are still running.
-      - name: Look for the session
-        id: session
-        run: |
-          if [ -f "${RUNNER_TEMP}/dependency-updater/session.json" ]; then
-            echo "exists=true" >> "${GITHUB_OUTPUT}"
-          fi
-
       - name: Upload the session
-        if: steps.session.outputs.exists == 'true'
+        if: steps.state.outputs.decision == 'proceed'
         uses: actions/upload-artifact@v4
         with:
           name: dependency-updater
@@ -102,7 +101,7 @@ jobs:
   publish:
     name: Publish
     needs: prepare
-    if: needs.prepare.outputs.session == 'true'
+    if: needs.prepare.outputs.decision == 'proceed'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
