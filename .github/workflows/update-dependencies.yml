@@ -44,6 +44,7 @@ jobs:
         run: mkdir -p "${RUNNER_TEMP}/dependency-updater"
 
       - name: Prepare
+        id: claude
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,6 +59,15 @@ jobs:
             --plugin-dir "${{ github.workspace }}/.claude-marketplace/plugins/dependency-updater"
             --add-dir "${{ runner.temp }}/dependency-updater"
             --allowedTools "Skill,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(pnpm install --lockfile-only:*),Bash(pnpm update --no-save --lockfile-only:*)"
+
+      # What Claude did, kept for a day to look into a run that went wrong.
+      - name: Upload the record of the run
+        if: always() && steps.claude.outputs.execution_file != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: claude-execution
+          path: ${{ steps.claude.outputs.execution_file }}
+          retention-days: 1
 
       - name: Upload the session
         uses: actions/upload-artifact@v4

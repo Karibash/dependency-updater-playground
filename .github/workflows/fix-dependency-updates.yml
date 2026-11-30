@@ -56,6 +56,7 @@ jobs:
         run: mkdir -p "${RUNNER_TEMP}/dependency-updater"
 
       - name: Prepare
+        id: claude
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,6 +73,15 @@ jobs:
             --plugin-dir "${{ github.workspace }}/.claude-marketplace/plugins/dependency-updater"
             --add-dir "${{ runner.temp }}/dependency-updater"
             --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(git:*),Bash(pnpm:*)"
+
+      # What Claude did, kept for a day to look into a run that went wrong.
+      - name: Upload the record of the run
+        if: always() && steps.claude.outputs.execution_file != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: claude-execution
+          path: ${{ steps.claude.outputs.execution_file }}
+          retention-days: 1
 
       # There is no session when the skill found nothing to do, for example
       # because other checks of the pull request are still running.
