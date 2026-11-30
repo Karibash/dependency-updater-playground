@@ -3,7 +3,7 @@ const createDebug = require('debug');
 const chunk = require('lodash/chunk');
 const ms = require('ms');
 const semver = require('semver');
-const { SEMVER_SPEC_VERSION } = require('semver/semver.js');
+const { SEMVER_SPEC_VERSION } = semver;
 const uuidv4 = require('uuid/v4');
 
 const debug = createDebug('playground');
