@@ -36,7 +36,7 @@ const success = (message) => chalk.green(message);
 const warning = (message) => pc.yellow(message);
 
 /** What a name has to be: a string of at least three characters. */
-const Name = v.pipe(v.string(), v.minLength(3));
+const Name = v.string([v.minLength(3)]);
 
 /** Whether a value can be used as a name. */
 const isName = (value) => v.safeParse(Name, value).success;
