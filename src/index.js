@@ -2,9 +2,11 @@ const chalk = require('chalk'); // colours for the terminal
 const createDebug = require('debug');
 const chunk = require('lodash/chunk');
 const ms = require('ms');
+const pc = require('picocolors');
 const semver = require('semver');
 const { SEMVER_SPEC_VERSION } = require('semver/semver.js');
 const uuidv4 = require('uuid/v4');
+const v = require('valibot');
 
 const debug = createDebug('playground');
 
@@ -30,4 +32,13 @@ const milliseconds = (duration) => ms(duration);
 /** A message marked as a success, for a terminal. */
 const success = (message) => chalk.green(message);
 
-module.exports = { newId, isNewer, specVersion, pages, milliseconds, success };
+/** A message marked as a warning, for a terminal. */
+const warning = (message) => pc.yellow(message);
+
+/** What a name has to be: a string of at least three characters. */
+const Name = v.string([v.minLength(3)]);
+
+/** Whether a value can be used as a name. */
+const isName = (value) => v.safeParse(Name, value).success;
+
+module.exports = { newId, isNewer, specVersion, pages, milliseconds, success, warning, isName };

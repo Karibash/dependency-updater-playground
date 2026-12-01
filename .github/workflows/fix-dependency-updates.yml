@@ -138,7 +138,7 @@ jobs:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
 
-      # Nothing this workflow prepares merges on its own.
+      # A fix merges on its own when the Renovate configuration lets its group and the fix was judged fit for it.
       - name: Publish
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -147,7 +147,7 @@ jobs:
           id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts "${RUNNER_TEMP}/dependency-updater" --no-automerge
+          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts "${RUNNER_TEMP}/dependency-updater"
 
       # Rebuilds the group without the dependencies that were just isolated.
       - name: Update the groups

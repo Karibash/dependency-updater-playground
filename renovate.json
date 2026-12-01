@@ -6,6 +6,7 @@
   "packageRules": [
     { "matchUpdateTypes": ["patch", "pin", "pinDigest", "digest"], "groupName": "patch updates" },
     { "matchUpdateTypes": ["minor"], "groupName": "minor updates" },
-    { "matchUpdateTypes": ["major"], "groupName": "major updates" }
+    { "matchUpdateTypes": ["major"], "groupName": "major updates" },
+    { "matchPackageNames": ["valibot", "picocolors"], "matchUpdateTypes": ["minor"], "groupName": "utilities" }
   ]
 }
