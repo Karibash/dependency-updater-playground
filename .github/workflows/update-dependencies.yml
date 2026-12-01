@@ -53,6 +53,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
+          # The session ends with its turn, so nothing may be left running in the background.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: 1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
