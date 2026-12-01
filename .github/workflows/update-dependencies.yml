@@ -45,6 +45,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          # The account that opens the pull requests: the App.
+          DEPENDENCY_UPDATER_AUTHOR: ${{ vars.DEPENDENCY_UPDATER_APP_SLUG }}[bot]
         run: node .claude-marketplace/plugins/dependency-updater/scripts/plan.ts --output "${RUNNER_TEMP}/dependency-updater"
 
       - name: Prepare
