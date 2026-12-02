@@ -74,14 +74,14 @@ jobs:
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
         if: always() && steps.claude.outputs.execution_file != '' && steps.claude.outputs.execution_file != null
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: claude-execution
           path: ${{ steps.claude.outputs.execution_file }}
           retention-days: 1
 
       - name: Upload the session
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
