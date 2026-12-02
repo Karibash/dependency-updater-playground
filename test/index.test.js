@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const { newId, isNewer, specVersion, pages, milliseconds, success, warning, isName } = require('../src/index.js');
+const { newId, isNewer, specVersion, pages, milliseconds, success, warning, styles, isName } = require('../src/index.js');
 
 test('newId returns a version 4 UUID', () => {
   assert.match(newId(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -30,6 +30,14 @@ test('success keeps the message', () => {
 
 test('warning keeps the message', () => {
   assert.match(warning('careful'), /careful/);
+});
+
+test('styles lists every style', () => {
+  assert.deepEqual(styles(), [
+    'bgBlack', 'bgBlue', 'bgCyan', 'bgGreen', 'bgMagenta', 'bgRed', 'bgWhite', 'bgYellow',
+    'black', 'blue', 'bold', 'cyan', 'dim', 'gray', 'green', 'hidden', 'inverse', 'italic',
+    'magenta', 'red', 'reset', 'strikethrough', 'underline', 'white', 'yellow',
+  ]);
 });
 
 test('isName accepts a name of three characters or more', () => {
