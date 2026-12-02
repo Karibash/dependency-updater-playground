@@ -207,8 +207,8 @@ importers:
         specifier: 3.4.0
         version: 3.4.0
       valibot:
-        specifier: 0.30.0
-        version: 0.30.0
+        specifier: 1.5.0
+        version: 1.5.0
 
 packages:
 
@@ -262,8 +262,13 @@ packages:
     deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
     hasBin: true
 
-  valibot@0.30.0:
-    resolution: {integrity: sha512-5POBdbSkM+3nvJ6ZlyQHsggisfRtyT4tVTo1EIIShs6qCdXJnyWU5TJ68vr8iTg5zpOLjXLRiBqNx+9zwZz/rA==}
+  valibot@1.5.0:
+    resolution: {integrity: sha512-nil6AkP2TChWL43Z5uJ6GTxX01CUA+g8LWUM+N/rB9NBbkUMaUsi9PUNzlUPgoKASgmx9f7eGOYpJ04/fSa6FQ==}
+    peerDependencies:
+      typescript: '>=5'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
 snapshots:
 
@@ -304,4 +309,4 @@ snapshots:
 
   uuid@3.4.0: {}
 
-  valibot@0.30.0: {}
+  valibot@1.5.0: {}
