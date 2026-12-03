@@ -39,7 +39,7 @@ const warning = (message) => pc.yellow(message);
 const styles = () => Object.keys(pc).filter((name) => typeof pc[name] === 'function' && name !== 'createColors').sort();
 
 /** What a name has to be: a string of at least three characters. */
-const Name = v.string([v.minLength(3)]);
+const Name = v.pipe(v.string(), v.minLength(3));
 
 /** Whether a value can be used as a name. */
 const isName = (value) => v.safeParse(Name, value).success;
