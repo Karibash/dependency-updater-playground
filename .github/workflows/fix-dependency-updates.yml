@@ -33,22 +33,22 @@ jobs:
       decision: ${{ steps.state.outputs.decision }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
 
       - name: Checkout the plugin
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: praha-inc/claude-marketplace
           ref: main
           path: .claude-marketplace
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
 
@@ -67,7 +67,7 @@ jobs:
       - name: Prepare
         id: claude
         if: steps.state.outputs.decision == 'proceed'
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1
         env:
           GH_TOKEN: ${{ github.token }}
           # The session ends with its turn, so nothing may be left running in the background.
@@ -89,7 +89,7 @@ jobs:
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
         if: always() && steps.claude.outputs.execution_file != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: claude-execution
           path: ${{ steps.claude.outputs.execution_file }}
@@ -97,7 +97,7 @@ jobs:
 
       - name: Upload the session
         if: steps.state.outputs.decision == 'proceed'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
@@ -113,26 +113,26 @@ jobs:
     steps:
       - name: Create a token of the GitHub App
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
         with:
           app-id: ${{ vars.DEPENDENCY_UPDATER_APP_ID }}
           private-key: ${{ secrets.DEPENDENCY_UPDATER_PRIVATE_KEY }}
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0
 
       - name: Checkout the plugin
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: praha-inc/claude-marketplace
           ref: main
           path: .claude-marketplace
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
 
