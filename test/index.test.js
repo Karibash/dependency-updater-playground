@@ -52,3 +52,8 @@ test('isName rejects a name that is too short, and what is not a string', () => 
 test('help turns Markdown into HTML', () => {
   assert.match(help('# Usage'), /<h1[^>]*>Usage<\/h1>/);
 });
+
+test('messages reads the configuration of a page', () => {
+  const { messages } = require('../src/ui.js');
+  assert.deepEqual(messages('messages:\n  - hello\n'), ['hello']);
+});
