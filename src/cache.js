@@ -1,7 +1,7 @@
-const LRU = require('lru-cache');
+const { LRUCache } = require('lru-cache');
 
 /** The latest answers: a hundred at most, each for a minute. */
-const answers = new LRU({ max: 100, maxAge: 60_000 });
+const answers = new LRUCache({ max: 100, ttl: 60_000 });
 
 /** Keeps an answer for the question it belongs to, and returns it. */
 const remember = (question, answer) => {
