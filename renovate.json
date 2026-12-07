@@ -8,6 +8,6 @@
     { "matchUpdateTypes": ["minor"], "groupName": "compatible updates" },
     { "matchUpdateTypes": ["major"], "groupName": "breaking updates" },
     { "matchPackageNames": ["valibot", "picocolors"], "matchUpdateTypes": ["minor"], "groupName": "utilities" },
-    { "matchPackageNames": ["react", "react-dom", "@types/react", "dayjs", "yaml"], "groupName": "frontend" }
+    { "matchPackageNames": ["react", "react-dom", "@types/react", "dayjs", "yaml", "lru-cache", "commander"], "groupName": "frontend" }
   ]
 }
