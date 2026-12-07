@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "A repository to try the dependency-updater plugin on.",
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.26.0",
   "scripts": {
     "test": "node --test"
   },
