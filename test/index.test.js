@@ -34,9 +34,13 @@ test('warning keeps the message', () => {
 
 test('styles lists every style', () => {
   assert.deepEqual(styles(), [
-    'bgBlack', 'bgBlue', 'bgCyan', 'bgGreen', 'bgMagenta', 'bgRed', 'bgWhite', 'bgYellow',
-    'black', 'blue', 'bold', 'cyan', 'dim', 'gray', 'green', 'hidden', 'inverse', 'italic',
-    'magenta', 'red', 'reset', 'strikethrough', 'underline', 'white', 'yellow',
+    'bgBlack', 'bgBlackBright', 'bgBlue', 'bgBlueBright', 'bgCyan', 'bgCyanBright',
+    'bgGreen', 'bgGreenBright', 'bgMagenta', 'bgMagentaBright', 'bgRed', 'bgRedBright',
+    'bgWhite', 'bgWhiteBright', 'bgYellow', 'bgYellowBright',
+    'black', 'blackBright', 'blue', 'blueBright', 'bold', 'cyan', 'cyanBright', 'dim', 'gray',
+    'green', 'greenBright', 'hidden', 'inverse', 'italic', 'magenta', 'magentaBright',
+    'red', 'redBright', 'reset', 'strikethrough', 'underline', 'white', 'whiteBright',
+    'yellow', 'yellowBright',
   ]);
 });
 
