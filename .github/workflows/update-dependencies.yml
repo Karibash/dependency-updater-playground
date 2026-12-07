@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-review-updates
+          ref: main
           path: .claude-marketplace
 
       - name: Set up pnpm
@@ -112,7 +112,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-review-updates
+          ref: main
           path: .claude-marketplace
 
       - name: Setup Node.js
