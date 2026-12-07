@@ -1,6 +1,7 @@
 const chalk = require('chalk'); // colours for the terminal
 const createDebug = require('debug');
 const chunk = require('lodash/chunk');
+const { marked } = require('marked');
 const ms = require('ms');
 const pc = require('picocolors');
 const semver = require('semver');
@@ -44,4 +45,7 @@ const Name = v.string([v.minLength(3)]);
 /** Whether a value can be used as a name. */
 const isName = (value) => v.safeParse(Name, value).success;
 
-module.exports = { newId, isNewer, specVersion, pages, milliseconds, success, warning, styles, isName };
+/** A help text written in Markdown as HTML. Each heading gets an anchor, so that one help text can link into another. */
+const help = (text) => marked.parse(text, { headerIds: true, headerPrefix: 'help-' });
+
+module.exports = { newId, isNewer, specVersion, pages, milliseconds, success, warning, styles, isName, help };

@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: main
+          ref: feature/dependency-updater-review-updates
           path: .claude-marketplace
 
       - name: Set up pnpm
@@ -70,6 +70,7 @@ jobs:
             --plugin-dir "${{ github.workspace }}/.claude-marketplace/plugins/dependency-updater"
             --add-dir "${{ runner.temp }}/dependency-updater"
             --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(pnpm install --lockfile-only:*),Bash(pnpm update --no-save --lockfile-only:*)"
+            --disallowedTools "Read(//proc/**)"
 
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
@@ -111,7 +112,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: main
+          ref: feature/dependency-updater-review-updates
           path: .claude-marketplace
 
       - name: Setup Node.js
