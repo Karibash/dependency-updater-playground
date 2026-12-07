@@ -5,7 +5,7 @@
   "labels": ["dependencies"],
   "packageRules": [
     { "matchUpdateTypes": ["patch", "pin", "pinDigest", "digest"], "groupName": "patch updates" },
-    { "matchUpdateTypes": ["minor"], "groupName": "minor updates" },
+    { "matchUpdateTypes": ["minor"], "groupName": "compatible updates" },
     { "matchUpdateTypes": ["major"], "groupName": "breaking updates" },
     { "matchPackageNames": ["valibot", "picocolors"], "matchUpdateTypes": ["minor"], "groupName": "utilities" }
   ]
