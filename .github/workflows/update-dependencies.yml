@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: main
+          ref: feature/dependency-updater-summary
           path: .claude-marketplace
 
       - name: Set up pnpm
@@ -112,7 +112,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: main
+          ref: feature/dependency-updater-summary
           path: .claude-marketplace
 
       - name: Setup Node.js
@@ -126,12 +126,26 @@ jobs:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
 
+      - name: Write the page of the updates
+        id: report
+        run: node .claude-marketplace/plugins/dependency-updater/scripts/report.ts "${RUNNER_TEMP}/dependency-updater" --output "${RUNNER_TEMP}/report/dependency-updates.html"
+
+      - name: Upload the page of the updates
+        id: upload-report
+        if: ${{ steps.report.outputs.written == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/report/dependency-updates.html
+          archive: false
+          overwrite: true
+
       - name: Publish
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          REPORT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         run: |
           id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts "${RUNNER_TEMP}/dependency-updater"
+          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts "${RUNNER_TEMP}/dependency-updater" --report "${REPORT_URL}"
