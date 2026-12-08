@@ -87,13 +87,95 @@ jobs:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
 
+  # Which pull requests of the session get a page that says what their updates change.
+  pages:
+    name: Pages
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      actions: ${{ steps.list.outputs.actions }}
+    steps:
+      - name: Checkout the plugin
+        uses: actions/checkout@v6
+        with:
+          repository: praha-inc/claude-marketplace
+          ref: feature/dependency-updater-summary
+          sparse-checkout: plugins/dependency-updater
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Download the session
+        uses: actions/download-artifact@v4
+        with:
+          name: dependency-updater
+          path: ${{ runner.temp }}/dependency-updater
+
+      - name: List the pages
+        id: list
+        run: node plugins/dependency-updater/scripts/report.ts "${RUNNER_TEMP}/dependency-updater" --list
+
+  # A job for each page: an artifact that opens in the browser holds a single file.
+  page:
+    name: Page
+    needs: pages
+    if: ${{ needs.pages.outputs.actions != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        action: ${{ fromJSON(needs.pages.outputs.actions) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the plugin
+        uses: actions/checkout@v6
+        with:
+          repository: praha-inc/claude-marketplace
+          ref: feature/dependency-updater-summary
+          sparse-checkout: plugins/dependency-updater
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Download the session
+        uses: actions/download-artifact@v4
+        with:
+          name: dependency-updater
+          path: ${{ runner.temp }}/dependency-updater
+
+      - name: Write the page
+        id: page
+        env:
+          ACTION: ${{ matrix.action }}
+        run: node plugins/dependency-updater/scripts/report.ts "${RUNNER_TEMP}/dependency-updater" --action "${ACTION}" --output "${RUNNER_TEMP}/pages"
+
+      - name: Upload the page
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.page.outputs.file }}
+          archive: false
+          overwrite: true
+
   publish:
     name: Publish
-    needs: prepare
+    needs: [prepare, pages, page]
+    # Also when no page was written, or when writing one failed: the pull requests are then opened without a link.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+      # To list the artifacts of the run, which the pages are.
+      actions: read
     steps:
       - name: Create a token of the GitHub App
         id: app-token
@@ -126,26 +208,19 @@ jobs:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
 
-      - name: Write the page of the updates
-        id: report
-        run: node .claude-marketplace/plugins/dependency-updater/scripts/report.ts "${RUNNER_TEMP}/dependency-updater" --output "${RUNNER_TEMP}/report/dependency-updates.html"
-
-      - name: Upload the page of the updates
-        id: upload-report
-        if: ${{ steps.report.outputs.written == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          path: ${{ runner.temp }}/report/dependency-updates.html
-          archive: false
-          overwrite: true
+      # The pages the jobs above uploaded, which publish.ts links each pull request to.
+      - name: List the artifacts of the run
+        if: ${{ needs.page.result == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --paginate --slurp > "${RUNNER_TEMP}/artifacts.json"
 
       - name: Publish
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-          REPORT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         run: |
           id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts "${RUNNER_TEMP}/dependency-updater" --report "${REPORT_URL}"
+          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts "${RUNNER_TEMP}/dependency-updater" --reports "${RUNNER_TEMP}/artifacts.json"
