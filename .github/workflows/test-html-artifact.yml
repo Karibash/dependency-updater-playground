@@ -1,0 +1,34 @@
+name: Test HTML artifact
+
+# A one-off trial: uploads an HTML file as an artifact without an archive, to see how a
+# link to it opens from a pull request. Runs only for pushes to its own branch.
+
+on:
+  push:
+    branches:
+      - test/html-artifact
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Upload the summary
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: artifact-test/dependency-summary-test.html
+          archive: false
+
+      - name: Print the address
+        run: echo "${ARTIFACT_URL}" | tee -a "${GITHUB_STEP_SUMMARY}"
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
