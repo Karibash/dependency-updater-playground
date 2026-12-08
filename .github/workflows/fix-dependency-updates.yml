@@ -33,22 +33,22 @@ jobs:
       decision: ${{ steps.state.outputs.decision }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Checkout the plugin
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: praha-inc/claude-marketplace
           ref: feature/dependency-updater-summary
           path: .claude-marketplace
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -89,7 +89,7 @@ jobs:
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
         if: always() && steps.claude.outputs.execution_file != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: claude-execution
           path: ${{ steps.claude.outputs.execution_file }}
@@ -97,7 +97,7 @@ jobs:
 
       - name: Upload the session
         if: steps.state.outputs.decision == 'proceed'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
@@ -115,19 +115,19 @@ jobs:
       actions: ${{ steps.list.outputs.actions }}
     steps:
       - name: Checkout the plugin
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: praha-inc/claude-marketplace
           ref: feature/dependency-updater-summary
           sparse-checkout: plugins/dependency-updater
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
       - name: Download the session
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
@@ -151,19 +151,19 @@ jobs:
       contents: read
     steps:
       - name: Checkout the plugin
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: praha-inc/claude-marketplace
           ref: feature/dependency-updater-summary
           sparse-checkout: plugins/dependency-updater
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
       - name: Download the session
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
@@ -194,31 +194,31 @@ jobs:
     steps:
       - name: Create a token of the GitHub App
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.DEPENDENCY_UPDATER_APP_ID }}
           private-key: ${{ secrets.DEPENDENCY_UPDATER_PRIVATE_KEY }}
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0
 
       - name: Checkout the plugin
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: praha-inc/claude-marketplace
           ref: feature/dependency-updater-summary
           path: .claude-marketplace
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
       - name: Download the session
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: dependency-updater
           path: ${{ runner.temp }}/dependency-updater
