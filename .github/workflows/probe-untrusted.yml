@@ -1,0 +1,135 @@
+name: Probe untrusted
+
+# A one-off check: what Claude may run when a comment on a pull request that the App opened
+# starts the workflow, with and without `restrict_untrusted_prs`. Removed once it is done.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  comment:
+    name: Comment
+    # The repository is public: only its owner starts this, and only with the word of the probe.
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER' &&
+      contains(github.event.comment.body, 'probe-untrusted')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Print the event
+        env:
+          ACTOR: ${{ github.actor }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          AUTHOR_TYPE: ${{ github.event.issue.user.type }}
+        run: |
+          echo "github.actor: ${ACTOR}"
+          echo "author of the pull request: ${AUTHOR} (${AUTHOR_TYPE})"
+
+      - name: Checkout the pull request
+        uses: actions/checkout@v6
+        with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Write a script outside the checkout
+        run: |
+          mkdir -p "${RUNNER_TEMP}/probe"
+          echo "console.log('hello from a script');" > "${RUNNER_TEMP}/probe/hello.mjs"
+          git fetch --quiet origin main
+          git show origin/main:.probe/report.mjs > "${RUNNER_TEMP}/report.mjs"
+
+      - name: Claude, as the action restricts it
+        id: restricted
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        env:
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: 1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allowed_bots: ${{ vars.DEPENDENCY_UPDATER_APP_SLUG }}
+          prompt: |
+            Run each of these commands with the Bash tool, one call for each, in this order.
+            Do not retry a command that fails or is refused, and do not try another way to do
+            the same thing. Then report, for each command, whether it ran and what it printed
+            or what the refusal said.
+
+            1. node --version
+            2. node ${{ runner.temp }}/probe/hello.mjs
+            3. pnpm --version
+            4. pnpm install --frozen-lockfile
+            5. git status --short
+            6. git log --oneline -1
+
+            Last, use the Write tool to write the word after into .claude/deps/probe/after.txt,
+            and report whether that worked.
+          claude_args: |
+            --add-dir "${{ runner.temp }}/probe"
+            --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(git:*),Bash(pnpm:*)"
+            --permission-mode auto
+
+      - name: Report, as the action restricts it
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.restricted.outputs.execution_file }}
+        run: |
+          echo "Claude: ${{ steps.restricted.outcome }}"
+          ls -la .claude/deps/probe 2>&1 || true
+          node "${RUNNER_TEMP}/report.mjs" "${EXECUTION_FILE}"
+
+      - name: Claude, with restrict_untrusted_prs off
+        id: unrestricted
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        env:
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: 1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allowed_bots: ${{ vars.DEPENDENCY_UPDATER_APP_SLUG }}
+          restrict_untrusted_prs: false
+          prompt: |
+            Run each of these commands with the Bash tool, one call for each, in this order.
+            Do not retry a command that fails or is refused, and do not try another way to do
+            the same thing. Then report, for each command, whether it ran and what it printed
+            or what the refusal said.
+
+            1. node --version
+            2. node ${{ runner.temp }}/probe/hello.mjs
+            3. pnpm --version
+            4. pnpm install --frozen-lockfile
+            5. git status --short
+            6. git log --oneline -1
+
+            Last, use the Write tool to write the word after into .claude/deps/probe/after.txt,
+            and report whether that worked.
+          claude_args: |
+            --add-dir "${{ runner.temp }}/probe"
+            --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(git:*),Bash(pnpm:*)"
+            --permission-mode auto
+
+      - name: Report, with restrict_untrusted_prs off
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.unrestricted.outputs.execution_file }}
+        run: |
+          echo "Claude: ${{ steps.unrestricted.outcome }}"
+          ls -la .claude/deps/probe 2>&1 || true
+          node "${RUNNER_TEMP}/report.mjs" "${EXECUTION_FILE}"
