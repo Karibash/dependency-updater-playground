@@ -1,0 +1,84 @@
+name: Probe
+
+# A one-off check: whether Claude can write under .claude when the action is given
+# `allowed_bots` and the permission mode is set to auto by hand. Removed once it is done.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  write:
+    name: Write
+    # Started by hand, or by the checks of a pull request of the App.
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        startsWith(github.event.workflow_run.head_branch, 'renovate/')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    steps:
+      - name: Print the actor
+        env:
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "github.actor: ${ACTOR}"
+
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Make the temp directory
+        run: mkdir -p "${RUNNER_TEMP}/probe"
+
+      - name: Claude
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        env:
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: 1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allowed_bots: ${{ vars.DEPENDENCY_UPDATER_APP_SLUG }}
+          prompt: |
+            Run the probe:write skill.
+            Its arguments: --temp ${{ runner.temp }}/probe
+          claude_args: |
+            --plugin-dir "${{ github.workspace }}/.probe/plugin"
+            --add-dir "${{ runner.temp }}/probe"
+            --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(git:*),Bash(pnpm:*)"
+            --permission-mode auto
+
+      - name: Report
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          echo "Claude: ${{ steps.claude.outcome }}"
+          echo "## Files"
+          for directory in .claude/deps .dependency-updater "${RUNNER_TEMP}/probe"; do
+            echo "# ${directory}"
+            find "${directory}" -type f -printf '%TT %p\n' 2>/dev/null | sort || true
+          done
+          echo "## Worktrees"
+          git worktree list
+          git -C .claude/worktrees/deps-probe status --short 2>/dev/null || true
+          node .probe/report.mjs "${EXECUTION_FILE}"
