@@ -6,7 +6,7 @@ const ms = require('ms');
 const pc = require('picocolors');
 const semver = require('semver');
 const { SEMVER_SPEC_VERSION } = require('semver/semver.js');
-const uuidv4 = require('uuid/v4');
+const { v4: uuidv4 } = require('uuid');
 const v = require('valibot');
 
 const debug = createDebug('playground');
