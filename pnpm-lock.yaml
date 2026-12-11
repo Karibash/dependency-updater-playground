@@ -222,8 +222,8 @@ importers:
         specifier: 17.0.2
         version: 17.0.2(react@17.0.2)
       semver:
-        specifier: 6.3.2
-        version: 6.3.2
+        specifier: 7.8.6
+        version: 7.8.6
       uuid:
         specifier: 3.4.0
         version: 3.4.0
@@ -324,8 +324,9 @@ packages:
   scheduler@0.20.2:
     resolution: {integrity: sha512-2eWfGgAqqWFGqtdMmcL5zCMK1U8KlXv8SQFGglL3CEtd0aDVDWgeF/YoCmvln55m5zSk3J/20hTaSBeSObsQDQ==}
 
-  semver@6.3.2:
-    resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
+    engines: {node: '>=10'}
     hasBin: true
 
   supports-color@7.2.0:
@@ -426,7 +427,7 @@ snapshots:
       loose-envify: 1.4.0
       object-assign: 4.1.1
 
-  semver@6.3.2: {}
+  semver@7.8.6: {}
 
   supports-color@7.2.0:
     dependencies:
