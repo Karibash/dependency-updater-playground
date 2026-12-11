@@ -32,3 +32,13 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      # The package also has to work on the oldest Node.js it supports. pnpm does not
+      # run there, so the tests are started directly.
+      - name: Set up the oldest supported Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 18
+
+      - name: Test on the oldest supported Node.js
+        run: node --test
