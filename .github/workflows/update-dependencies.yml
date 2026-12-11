@@ -26,7 +26,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -55,7 +55,7 @@ jobs:
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
         if: always() && steps.claude.outputs.execution_file != '' && steps.claude.outputs.execution_file != null
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: claude-execution
           path: ${{ steps.claude.outputs.execution_file }}
@@ -67,7 +67,7 @@ jobs:
         uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/pages@feature/dependency-updater-rebuild
 
       - name: Upload the data
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dependency-updater
           path: .claude/deps
@@ -87,7 +87,7 @@ jobs:
     permissions: {}
     steps:
       - name: Download the data
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: dependency-updater
           path: data
