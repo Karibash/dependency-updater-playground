@@ -20,7 +20,7 @@
     "picocolors": "1.0.1",
     "react": "17.0.2",
     "react-dom": "17.0.2",
-    "semver": "6.3.2",
+    "semver": "7.8.6",
     "uuid": "3.4.0",
     "valibot": "0.30.0",
     "yaml": "2.9.1"
