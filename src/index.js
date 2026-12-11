@@ -1,7 +1,7 @@
 const chalk = require('chalk'); // colours for the terminal
 const createDebug = require('debug');
 const chunk = require('lodash/chunk');
-const { marked } = require('marked');
+const { Marked } = require('marked');
 const ms = require('ms');
 const pc = require('picocolors');
 const semver = require('semver');
@@ -46,6 +46,24 @@ const Name = v.string([v.minLength(3)]);
 const isName = (value) => v.safeParse(Name, value).success;
 
 /** A help text written in Markdown as HTML. Each heading gets an anchor, so that one help text can link into another. */
-const help = (text) => marked.parse(text, { headerIds: true, headerPrefix: 'help-' });
+const help = (text) => {
+  const seen = new Map();
+  const renderer = {
+    heading({ tokens, depth }) {
+      const inner = this.parser.parseInline(tokens);
+      const base = inner
+        .replace(/<[^>]*>/g, '')
+        .toLowerCase()
+        .trim()
+        .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      const count = seen.get(base) ?? 0;
+      seen.set(base, count + 1);
+      const id = `help-${count ? `${base}-${count}` : base}`;
+      return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
+    },
+  };
+  return new Marked({ renderer }).parse(text);
+};
 
 module.exports = { newId, isNewer, specVersion, pages, milliseconds, success, warning, styles, isName, help };
