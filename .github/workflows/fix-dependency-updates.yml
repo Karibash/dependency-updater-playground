@@ -71,7 +71,7 @@ jobs:
           node-version: 24
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       # Decides whether there is anything to do, and writes no file. Claude is not started
       # when there is not: a check still runs, none failed, or the comment is no instruction.
