@@ -66,7 +66,7 @@ jobs:
           claude_args: |
             --plugin-dir "${{ github.workspace }}/.claude-marketplace/plugins/dependency-updater"
             --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(git:*),Bash(pnpm:*)"
-            --disallowedTools "Read(//proc/**)"
+            --disallowedTools "Read(//proc/**),Workflow,ScheduleWakeup,CronCreate"
 
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
