@@ -13,162 +13,112 @@ jobs:
   prepare:
     name: Prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
       pull-requests: read
+    outputs:
+      pages: ${{ steps.pages.outputs.names }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      # The plugin is not released yet, so it is loaded from its pull request
-      # instead of from the marketplace.
+      # The rebuilt plugin is not merged yet, so it is loaded from its branch.
       - name: Checkout the plugin
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-summary
+          ref: feature/dependency-updater-rebuild
           path: .claude-marketplace
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+          sparse-checkout: plugins/dependency-updater
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 24
 
-      # Runs Renovate and decides what to do. Claude is not running yet.
-      - name: Plan
-        id: plan
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      # The review of a fix compares with origin/HEAD, which actions/checkout does not create.
+      - name: Point origin/HEAD at the base branch
         env:
-          GH_TOKEN: ${{ github.token }}
-          # The account that opens the pull requests: the App.
-          DEPENDENCY_UPDATER_AUTHOR: ${{ vars.DEPENDENCY_UPDATER_APP_SLUG }}[bot]
-        run: node .claude-marketplace/plugins/dependency-updater/scripts/plan.ts --output "${RUNNER_TEMP}/dependency-updater"
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: git symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/${BASE_BRANCH}"
 
       - name: Prepare
         id: claude
-        if: steps.plan.outputs.pending != '0'
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
           # The session ends with its turn, so nothing may be left running in the background.
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: 1
+          # Longer than the scripts of the repository take. Without them a command is stopped after two minutes.
+          BASH_DEFAULT_TIMEOUT_MS: 900000
+          BASH_MAX_TIMEOUT_MS: 900000
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          # The workflow that fixes starts this one, as the App.
-          allowed_bots: ${{ vars.DEPENDENCY_UPDATER_APP_SLUG }}
-          prompt: |
-            Update the dependencies of ${{ github.repository }} with the dependency-updater:update skill.
-            Its arguments: --session ${{ runner.temp }}/dependency-updater
+          prompt: Update the dependencies of ${{ github.repository }} with the dependency-updater:update skill.
           claude_args: |
             --plugin-dir "${{ github.workspace }}/.claude-marketplace/plugins/dependency-updater"
-            --add-dir "${{ runner.temp }}/dependency-updater"
-            --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(pnpm install --lockfile-only:*),Bash(pnpm update --no-save --lockfile-only:*)"
+            --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(git:*),Bash(pnpm:*)"
             --disallowedTools "Read(//proc/**)"
 
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
         if: always() && steps.claude.outputs.execution_file != '' && steps.claude.outputs.execution_file != null
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@v4
         with:
           name: claude-execution
           path: ${{ steps.claude.outputs.execution_file }}
           retention-days: 1
 
-      - name: Upload the session
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: dependency-updater
-          path: ${{ runner.temp }}/dependency-updater
-
-  # Which pull requests of the session get a page that says what their updates change.
-  pages:
-    name: Pages
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      actions: ${{ steps.list.outputs.actions }}
-    steps:
-      - name: Checkout the plugin
-        uses: actions/checkout@v6
-        with:
-          repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-summary
-          sparse-checkout: plugins/dependency-updater
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Download the session
-        uses: actions/download-artifact@v4
-        with:
-          name: dependency-updater
-          path: ${{ runner.temp }}/dependency-updater
-
+      # Which pull requests of the run have a page that says what their updates change.
       - name: List the pages
-        id: list
-        run: node plugins/dependency-updater/scripts/report.ts "${RUNNER_TEMP}/dependency-updater" --list
+        id: pages
+        run: node .claude-marketplace/plugins/dependency-updater/scripts/pages.ts
+
+      - name: Upload the data
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-updater
+          path: .claude/deps
+          include-hidden-files: true
 
   # A job for each page: an artifact that opens in the browser holds a single file.
   page:
     name: Page
-    needs: pages
-    if: ${{ needs.pages.outputs.actions != '[]' }}
+    needs: prepare
+    if: ${{ needs.prepare.outputs.pages != '' && needs.prepare.outputs.pages != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        action: ${{ fromJSON(needs.pages.outputs.actions) }}
+        name: ${{ fromJSON(needs.prepare.outputs.pages) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
+    permissions: {}
     steps:
-      - name: Checkout the plugin
-        uses: actions/checkout@v6
-        with:
-          repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-summary
-          sparse-checkout: plugins/dependency-updater
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Download the session
+      - name: Download the data
         uses: actions/download-artifact@v4
         with:
           name: dependency-updater
-          path: ${{ runner.temp }}/dependency-updater
-
-      - name: Write the page
-        id: page
-        env:
-          ACTION: ${{ matrix.action }}
-        run: node plugins/dependency-updater/scripts/report.ts "${RUNNER_TEMP}/dependency-updater" --action "${ACTION}" --output "${RUNNER_TEMP}/pages"
+          path: data
 
       - name: Upload the page
         uses: actions/upload-artifact@v7
         with:
-          path: ${{ steps.page.outputs.file }}
+          path: data/${{ matrix.name }}/dependency-updates-${{ matrix.name }}.html
           archive: false
           overwrite: true
 
   publish:
     name: Publish
-    needs: [prepare, pages, page]
-    # Also when no page was written, or when writing one failed: the pull requests are then opened without a link.
+    needs: [prepare, page]
+    # Also when no page was written, or when uploading one failed: the pull requests are then opened without a link.
     if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -194,23 +144,23 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-summary
+          ref: feature/dependency-updater-rebuild
           path: .claude-marketplace
+          sparse-checkout: plugins/dependency-updater
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 24
 
-      - name: Download the session
+      - name: Download the data
         uses: actions/download-artifact@v4
         with:
           name: dependency-updater
-          path: ${{ runner.temp }}/dependency-updater
+          path: .claude/deps
 
       # The pages the jobs above uploaded, which publish.ts links each pull request to.
       - name: List the artifacts of the run
-        if: ${{ needs.page.result == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --paginate --slurp > "${RUNNER_TEMP}/artifacts.json"
@@ -223,4 +173,4 @@ jobs:
           id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts "${RUNNER_TEMP}/dependency-updater" --reports "${RUNNER_TEMP}/artifacts.json"
+          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts --artifacts "${RUNNER_TEMP}/artifacts.json"

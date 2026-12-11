@@ -5,192 +5,145 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  # A comment that asks for a change: `/deps`, followed by what to do.
+  issue_comment:
+    types: [created]
 
-# One run for each branch at a time. A second failure of the same branch waits for the first.
+# One run for each pull request at a time. A second run for the same one waits for the first.
 concurrency:
-  group: dependency-updater-fix-${{ github.event.workflow_run.head_branch }}
+  group: dependency-updater-fix-${{ github.event.issue.number || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch }}
   cancel-in-progress: false
+
+env:
+  # The pull request the run is about: the one that was commented on, or the branch whose checks completed.
+  PULL_REQUEST: ${{ github.event.issue.number || github.event.workflow_run.head_branch }}
 
 jobs:
   prepare:
     name: Prepare
-    # Only pull requests from this repository, on the branches of the plugin, whatever the
-    # conclusion of the workflow: the step that reads the state decides whether there is
-    # anything to do. `renovate/` is the `branchPrefix` of the Renovate configuration.
+    # The checks of a pull request from this repository, on a branch of this plugin
+    # (`renovate/` is the `branchPrefix` of the Renovate configuration), whatever their
+    # conclusion. Or a comment on a pull request that starts with `/deps`, by a person.
+    # This repository is public, so only its owner is listened to: the plugin is made for
+    # repositories where everyone who can comment is trusted.
     if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      startsWith(github.event.workflow_run.head_branch, 'renovate/')
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        startsWith(github.event.workflow_run.head_branch, 'renovate/')) ||
+      (github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        startsWith(github.event.comment.body, '/deps') &&
+        github.event.comment.user.type != 'Bot' &&
+        github.event.comment.author_association == 'OWNER')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
       pull-requests: read
       actions: read
       checks: read
       statuses: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # The comment as it was written. The scripts read it here, and it is never put into a command.
+      DEPENDENCY_UPDATER_COMMENT: ${{ github.event.comment.body }}
     outputs:
-      decision: ${{ steps.state.outputs.decision }}
+      publish: ${{ steps.data.outputs.found }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
+      # The rebuilt plugin is not merged yet, so it is loaded from its branch.
       - name: Checkout the plugin
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-summary
+          ref: feature/dependency-updater-rebuild
           path: .claude-marketplace
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+          sparse-checkout: plugins/dependency-updater
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 24
 
-      # Reads the pull request and the logs of its failed checks. Claude is not running yet,
-      # and is not started when there is nothing to do, for example because other checks of
-      # the pull request are still running.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      # Decides whether there is anything to do, and writes no file. Claude is not started
+      # when there is not: a check still runs, none failed, or the comment is no instruction.
       - name: Read the state
         id: state
+        run: node .claude-marketplace/plugins/dependency-updater/scripts/state.ts "${PULL_REQUEST}" --check
+
+      - name: Point origin/HEAD at the base branch
+        if: steps.state.outputs.run == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          # The account that opens the pull requests: the App.
-          DEPENDENCY_UPDATER_AUTHOR: ${{ vars.DEPENDENCY_UPDATER_APP_SLUG }}[bot]
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: node .claude-marketplace/plugins/dependency-updater/scripts/fetch-state.ts "${HEAD_BRANCH}" --output "${RUNNER_TEMP}/dependency-updater"
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: git symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/${BASE_BRANCH}"
 
       - name: Prepare
         id: claude
-        if: steps.state.outputs.decision == 'proceed'
+        if: steps.state.outputs.run == 'true'
         uses: anthropics/claude-code-action@v1
         env:
-          GH_TOKEN: ${{ github.token }}
-          # The session ends with its turn, so nothing may be left running in the background.
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: 1
+          BASH_DEFAULT_TIMEOUT_MS: 900000
+          BASH_MAX_TIMEOUT_MS: 900000
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          # The run that failed was started by the App that pushed the branch.
+          # The checks that completed were started by the App that pushed the branch.
           allowed_bots: ${{ vars.DEPENDENCY_UPDATER_APP_SLUG }}
+          # The App opened the pull request, and the action would otherwise refuse to run
+          # node and the package manager for a comment on it.
+          restrict_untrusted_prs: false
           prompt: |
-            The checks of a dependency update pull request of ${{ github.repository }} failed. Deal with it with the dependency-updater:fix skill.
-            Its arguments: --session ${{ runner.temp }}/dependency-updater
+            A dependency update pull request of ${{ github.repository }} needs work. Deal with it with the dependency-updater:fix skill.
+            Its arguments: ${{ env.PULL_REQUEST }}
           claude_args: |
+            --permission-mode auto
             --plugin-dir "${{ github.workspace }}/.claude-marketplace/plugins/dependency-updater"
-            --add-dir "${{ runner.temp }}/dependency-updater"
             --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(git:*),Bash(pnpm:*)"
+            --disallowedTools "Read(//proc/**)"
 
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
-        if: always() && steps.claude.outputs.execution_file != ''
+        if: always() && steps.claude.outputs.execution_file != '' && steps.claude.outputs.execution_file != null
         uses: actions/upload-artifact@v4
         with:
           name: claude-execution
           path: ${{ steps.claude.outputs.execution_file }}
           retention-days: 1
 
-      - name: Upload the session
-        if: steps.state.outputs.decision == 'proceed'
+      - name: Look for data to publish
+        id: data
+        if: steps.state.outputs.run == 'true'
+        run: |
+          if [ -f .claude/deps/run.json ]; then
+            echo "found=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Upload the data
+        if: steps.data.outputs.found == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: dependency-updater
-          path: ${{ runner.temp }}/dependency-updater
-
-  # Which pull requests of the session get a page that says what their updates change.
-  pages:
-    name: Pages
-    needs: prepare
-    if: needs.prepare.outputs.decision == 'proceed'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      actions: ${{ steps.list.outputs.actions }}
-    steps:
-      - name: Checkout the plugin
-        uses: actions/checkout@v6
-        with:
-          repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-summary
-          sparse-checkout: plugins/dependency-updater
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Download the session
-        uses: actions/download-artifact@v4
-        with:
-          name: dependency-updater
-          path: ${{ runner.temp }}/dependency-updater
-
-      - name: List the pages
-        id: list
-        run: node plugins/dependency-updater/scripts/report.ts "${RUNNER_TEMP}/dependency-updater" --list
-
-  # A job for each page: an artifact that opens in the browser holds a single file.
-  page:
-    name: Page
-    needs: pages
-    if: ${{ needs.pages.outputs.actions != '[]' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        action: ${{ fromJSON(needs.pages.outputs.actions) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout the plugin
-        uses: actions/checkout@v6
-        with:
-          repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-summary
-          sparse-checkout: plugins/dependency-updater
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Download the session
-        uses: actions/download-artifact@v4
-        with:
-          name: dependency-updater
-          path: ${{ runner.temp }}/dependency-updater
-
-      - name: Write the page
-        id: page
-        env:
-          ACTION: ${{ matrix.action }}
-        run: node plugins/dependency-updater/scripts/report.ts "${RUNNER_TEMP}/dependency-updater" --action "${ACTION}" --output "${RUNNER_TEMP}/pages"
-
-      - name: Upload the page
-        uses: actions/upload-artifact@v7
-        with:
-          path: ${{ steps.page.outputs.file }}
-          archive: false
-          overwrite: true
+          path: .claude/deps
+          include-hidden-files: true
 
   publish:
     name: Publish
-    needs: [prepare, pages, page]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.decision == 'proceed' }}
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
-      # To list the artifacts of the run, which the pages are.
-      actions: read
     steps:
       - name: Create a token of the GitHub App
         id: app-token
@@ -209,45 +162,28 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-summary
+          ref: feature/dependency-updater-rebuild
           path: .claude-marketplace
+          sparse-checkout: plugins/dependency-updater
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 24
 
-      - name: Download the session
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - name: Download the data
+        uses: actions/download-artifact@v4
         with:
           name: dependency-updater
-          path: ${{ runner.temp }}/dependency-updater
+          path: .claude/deps
 
-      # The pages the jobs above uploaded, which publish.ts links each pull request to.
-      - name: List the artifacts of the run
-        if: ${{ needs.page.result == 'success' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --paginate --slurp > "${RUNNER_TEMP}/artifacts.json"
-
-      # A fix merges on its own when the Renovate configuration lets its group and the fix was judged fit for it.
+      # Which pull request the run is about is what the event says, not what the data says.
       - name: Publish
-        id: publish
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-          # The pull request this run is about, from the event and not from the session.
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts "${RUNNER_TEMP}/dependency-updater" --pull-request "${HEAD_BRANCH}" --reports "${RUNNER_TEMP}/artifacts.json"
-
-      # Rebuilds the group without the dependencies that were just isolated. A fix that took
-      # none out of a group, such as one added to an isolated pull request, changes no group.
-      - name: Update the groups
-        if: steps.publish.outputs.update-needed == 'true'
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: gh workflow run "Update dependencies"
+          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts --pull-request "${PULL_REQUEST}"
