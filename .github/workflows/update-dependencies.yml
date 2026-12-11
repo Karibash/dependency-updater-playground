@@ -21,13 +21,13 @@ jobs:
       pages: ${{ steps.pages.outputs.names }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       # The rebuilt plugin is not merged yet, so it is loaded from its branch.
       - name: Checkout the plugin
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: praha-inc/claude-marketplace
           ref: feature/dependency-updater-rebuild
@@ -135,13 +135,13 @@ jobs:
           private-key: ${{ secrets.DEPENDENCY_UPDATER_PRIVATE_KEY }}
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0
 
       - name: Checkout the plugin
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: praha-inc/claude-marketplace
           ref: feature/dependency-updater-rebuild
