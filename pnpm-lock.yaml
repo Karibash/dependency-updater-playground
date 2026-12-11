@@ -207,8 +207,8 @@ importers:
         specifier: 6.0.0
         version: 6.0.0
       marked:
-        specifier: 4.3.0
-        version: 4.3.0
+        specifier: 18.4.1
+        version: 18.4.1
       ms:
         specifier: 2.1.3
         version: 2.1.3
@@ -297,9 +297,9 @@ packages:
     resolution: {integrity: sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==}
     engines: {node: '>=10'}
 
-  marked@4.3.0:
-    resolution: {integrity: sha512-PRsaiG84bK+AMvxziE/lCFss8juXjNaWzVbN5tXAm4XjeaS9NAHhop+PjQxz2A9h8Q4M/xGmzP8vqNwy6JeK0A==}
-    engines: {node: '>= 12'}
+  marked@18.4.1:
+    resolution: {integrity: sha512-t0LCLuEv9HH38OZDnLhwUQZ/bwCeg0tK8eY3ssZHKEtiYW0nS5CKWqwETSt/pP6OC46Zwa26S1m5bwbjKTJgPA==}
+    engines: {node: '>= 20'}
     hasBin: true
 
   ms@2.1.3:
@@ -401,7 +401,7 @@ snapshots:
     dependencies:
       yallist: 4.0.0
 
-  marked@4.3.0: {}
+  marked@18.4.1: {}
 
   ms@2.1.3: {}
 
