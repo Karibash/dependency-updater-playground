@@ -37,31 +37,31 @@ jobs:
       run: ${{ steps.deps.outputs.run }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
       # Decides whether there is anything to do, and writes no file. Claude is not started
       # when there is not: a check still runs, none failed, or the comment is no instruction.
       # The rebuilt plugin is not merged yet, so its actions are used from its branch.
       - name: Read the state
         id: deps
-        uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/fix@feature/dependency-updater-rebuild
+        uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/fix@83dae5863d3c337ecb49c7e8f2cb7b16e85a24ee # feature/dependency-updater-rebuild
         with:
           allowed-tools: Bash(pnpm:*)
 
       - name: Run Claude
         id: claude
         if: steps.deps.outputs.run == 'true'
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -79,7 +79,7 @@ jobs:
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
         if: always() && steps.claude.outputs.execution_file != '' && steps.claude.outputs.execution_file != null
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: claude-execution
           path: ${{ steps.claude.outputs.execution_file }}
@@ -87,7 +87,7 @@ jobs:
 
       - name: Upload the data
         if: steps.deps.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dependency-updater
           path: .claude/deps
@@ -105,7 +105,7 @@ jobs:
       actions: read
     steps:
       - name: Publish
-        uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/publish@feature/dependency-updater-rebuild
+        uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/publish@83dae5863d3c337ecb49c7e8f2cb7b16e85a24ee # feature/dependency-updater-rebuild
         with:
           app-id: ${{ vars.DEPENDENCY_UPDATER_APP_ID }}
           private-key: ${{ secrets.DEPENDENCY_UPDATER_PRIVATE_KEY }}
