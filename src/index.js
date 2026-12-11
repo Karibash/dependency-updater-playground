@@ -1,4 +1,4 @@
-const chalk = require('chalk'); // colours for the terminal
+const { default: chalk } = require('chalk'); // colours for the terminal
 const createDebug = require('debug');
 const chunk = require('lodash/chunk');
 const { marked } = require('marked');
@@ -34,7 +34,7 @@ const milliseconds = (duration) => ms(duration);
 const success = (message) => chalk.green(message);
 
 /** A message marked as a warning, for a terminal. */
-const warning = (message) => pc.yellow(message);
+const warning = (message) => chalk.yellow(message);
 
 /** The names of the styles a message can be given, for a help text. */
 const styles = () => Object.keys(pc).filter((name) => typeof pc[name] === 'function' && name !== 'createColors').sort();
