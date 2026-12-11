@@ -37,7 +37,7 @@ const success = (message) => chalk.green(message);
 const warning = (message) => pc.yellow(message);
 
 /** The names of the styles a message can be given, for a help text. */
-const styles = () => Object.keys(pc).filter((name) => typeof pc[name] === 'function' && name !== 'createColors').toSorted();
+const styles = () => Object.keys(pc).filter((name) => typeof pc[name] === 'function' && name !== 'createColors').sort();
 
 /** What a name has to be: a string of at least three characters. */
 const Name = v.string([v.minLength(3)]);
