@@ -25,15 +25,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The rebuilt plugin is not merged yet, so it is loaded from its branch.
-      - name: Checkout the plugin
-        uses: actions/checkout@v6
-        with:
-          repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-rebuild
-          path: .claude-marketplace
-          sparse-checkout: plugins/dependency-updater
-
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
@@ -42,31 +33,24 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
 
-      # The review of a fix compares with origin/HEAD, which actions/checkout does not create.
-      - name: Point origin/HEAD at the base branch
-        env:
-          BASE_BRANCH: ${{ github.event.repository.default_branch }}
-        run: git symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/${BASE_BRANCH}"
+      # The rebuilt plugin is not merged yet, so its actions are used from its branch.
+      - name: Prepare the run
+        id: deps
+        uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/update@feature/dependency-updater-rebuild
+        with:
+          allowed-tools: Bash(pnpm:*)
 
-      - name: Prepare
+      - name: Run Claude
         id: claude
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
-          # The session ends with its turn, so nothing may be left running in the background.
-          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: 1
-          # Longer than the scripts of the repository take. Without them a command is stopped after two minutes.
-          BASH_DEFAULT_TIMEOUT_MS: 900000
-          BASH_MAX_TIMEOUT_MS: 900000
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          prompt: Update the dependencies of ${{ github.repository }} with the dependency-updater:update skill.
-          claude_args: |
-            --plugin-dir "${{ github.workspace }}/.claude-marketplace/plugins/dependency-updater"
-            --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(git:*),Bash(pnpm:*)"
-            --disallowedTools "Read(//proc/**),Workflow,ScheduleWakeup,CronCreate"
+          prompt: ${{ steps.deps.outputs.prompt }}
+          claude_args: ${{ steps.deps.outputs.claude-args }}
 
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
@@ -80,7 +64,7 @@ jobs:
       # Which pull requests of the run have a page that says what their updates change.
       - name: List the pages
         id: pages
-        run: node .claude-marketplace/plugins/dependency-updater/scripts/pages.ts
+        uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/pages@feature/dependency-updater-rebuild
 
       - name: Upload the data
         uses: actions/upload-artifact@v4
@@ -123,54 +107,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: read
-      # To list the artifacts of the run, which the pages are.
+      # To download the data, and to list the artifacts of the run, which the pages are.
       actions: read
     steps:
-      - name: Create a token of the GitHub App
-        id: app-token
-        uses: actions/create-github-app-token@v2
+      - name: Publish
+        uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/publish@feature/dependency-updater-rebuild
         with:
           app-id: ${{ vars.DEPENDENCY_UPDATER_APP_ID }}
           private-key: ${{ secrets.DEPENDENCY_UPDATER_PRIVATE_KEY }}
-
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          fetch-depth: 0
-
-      - name: Checkout the plugin
-        uses: actions/checkout@v6
-        with:
-          repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-rebuild
-          path: .claude-marketplace
-          sparse-checkout: plugins/dependency-updater
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Download the data
-        uses: actions/download-artifact@v4
-        with:
-          name: dependency-updater
-          path: .claude/deps
-
-      # The pages the jobs above uploaded, which publish.ts links each pull request to.
-      - name: List the artifacts of the run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --paginate --slurp > "${RUNNER_TEMP}/artifacts.json"
-
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: |
-          id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
-          git config user.name "${APP_SLUG}[bot]"
-          git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts --artifacts "${RUNNER_TEMP}/artifacts.json"

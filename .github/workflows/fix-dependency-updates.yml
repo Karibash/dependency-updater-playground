@@ -14,27 +14,16 @@ concurrency:
   group: dependency-updater-fix-${{ github.event.issue.number || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
-env:
-  # The pull request the run is about: the one that was commented on, or the branch whose checks completed.
-  PULL_REQUEST: ${{ github.event.issue.number || github.event.workflow_run.head_branch }}
-
 jobs:
   prepare:
     name: Prepare
-    # The checks of a pull request from this repository, on a branch of this plugin
-    # (`renovate/` is the `branchPrefix` of the Renovate configuration), whatever their
-    # conclusion. Or a comment on a pull request that starts with `/deps`, by a person.
+    # The checks of a branch of this plugin (`renovate/` is the `branchPrefix` of the Renovate
+    # configuration), whatever their conclusion. Or a comment on a pull request that starts with `/deps`.
     # This repository is public, so only its owner is listened to: the plugin is made for
     # repositories where everyone who can comment is trusted.
     if: >-
-      (github.event_name == 'workflow_run' &&
-        github.event.workflow_run.event == 'pull_request' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        startsWith(github.event.workflow_run.head_branch, 'renovate/')) ||
-      (github.event_name == 'issue_comment' &&
-        github.event.issue.pull_request &&
-        startsWith(github.event.comment.body, '/deps') &&
-        github.event.comment.user.type != 'Bot' &&
+      (github.event_name == 'workflow_run' && startsWith(github.event.workflow_run.head_branch, 'renovate/')) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, '/deps') &&
         github.event.comment.author_association == 'OWNER')
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -44,26 +33,13 @@ jobs:
       actions: read
       checks: read
       statuses: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-      # The comment as it was written. The scripts read it here, and it is never put into a command.
-      DEPENDENCY_UPDATER_COMMENT: ${{ github.event.comment.body }}
     outputs:
-      publish: ${{ steps.data.outputs.found }}
+      run: ${{ steps.deps.outputs.run }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-
-      # The rebuilt plugin is not merged yet, so it is loaded from its branch.
-      - name: Checkout the plugin
-        uses: actions/checkout@v6
-        with:
-          repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-rebuild
-          path: .claude-marketplace
-          sparse-checkout: plugins/dependency-updater
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -75,24 +51,19 @@ jobs:
 
       # Decides whether there is anything to do, and writes no file. Claude is not started
       # when there is not: a check still runs, none failed, or the comment is no instruction.
+      # The rebuilt plugin is not merged yet, so its actions are used from its branch.
       - name: Read the state
-        id: state
-        run: node .claude-marketplace/plugins/dependency-updater/scripts/state.ts "${PULL_REQUEST}" --check
+        id: deps
+        uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/fix@feature/dependency-updater-rebuild
+        with:
+          allowed-tools: Bash(pnpm:*)
 
-      - name: Point origin/HEAD at the base branch
-        if: steps.state.outputs.run == 'true'
-        env:
-          BASE_BRANCH: ${{ github.event.repository.default_branch }}
-        run: git symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/${BASE_BRANCH}"
-
-      - name: Prepare
+      - name: Run Claude
         id: claude
-        if: steps.state.outputs.run == 'true'
+        if: steps.deps.outputs.run == 'true'
         uses: anthropics/claude-code-action@v1
         env:
-          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: 1
-          BASH_DEFAULT_TIMEOUT_MS: 900000
-          BASH_MAX_TIMEOUT_MS: 900000
+          GH_TOKEN: ${{ github.token }}
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -102,14 +73,8 @@ jobs:
           # The App opened the pull request, and the action would otherwise refuse to run
           # node and the package manager for a comment on it.
           restrict_untrusted_prs: false
-          prompt: |
-            A dependency update pull request of ${{ github.repository }} needs work. Deal with it with the dependency-updater:fix skill.
-            Its arguments: ${{ env.PULL_REQUEST }}
-          claude_args: |
-            --permission-mode auto
-            --plugin-dir "${{ github.workspace }}/.claude-marketplace/plugins/dependency-updater"
-            --allowedTools "Skill,Agent,Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(git:*),Bash(pnpm:*)"
-            --disallowedTools "Read(//proc/**),Workflow,ScheduleWakeup,CronCreate"
+          prompt: ${{ steps.deps.outputs.prompt }}
+          claude_args: ${{ steps.deps.outputs.claude-args }}
 
       # What Claude did, kept for a day to look into a run that went wrong.
       - name: Upload the record of the run
@@ -120,70 +85,27 @@ jobs:
           path: ${{ steps.claude.outputs.execution_file }}
           retention-days: 1
 
-      - name: Look for data to publish
-        id: data
-        if: steps.state.outputs.run == 'true'
-        run: |
-          if [ -f .claude/deps/run.json ]; then
-            echo "found=true" >> "${GITHUB_OUTPUT}"
-          fi
-
       - name: Upload the data
-        if: steps.data.outputs.found == 'true'
+        if: steps.deps.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: dependency-updater
           path: .claude/deps
           include-hidden-files: true
+          if-no-files-found: ignore
 
   publish:
     name: Publish
     needs: prepare
-    if: needs.prepare.outputs.publish == 'true'
+    if: needs.prepare.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: read
+      # To download the data.
+      actions: read
     steps:
-      - name: Create a token of the GitHub App
-        id: app-token
-        uses: actions/create-github-app-token@v2
+      - name: Publish
+        uses: praha-inc/claude-marketplace/plugins/dependency-updater/actions/publish@feature/dependency-updater-rebuild
         with:
           app-id: ${{ vars.DEPENDENCY_UPDATER_APP_ID }}
           private-key: ${{ secrets.DEPENDENCY_UPDATER_PRIVATE_KEY }}
-
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          fetch-depth: 0
-
-      - name: Checkout the plugin
-        uses: actions/checkout@v6
-        with:
-          repository: praha-inc/claude-marketplace
-          ref: feature/dependency-updater-rebuild
-          path: .claude-marketplace
-          sparse-checkout: plugins/dependency-updater
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Download the data
-        uses: actions/download-artifact@v4
-        with:
-          name: dependency-updater
-          path: .claude/deps
-
-      # Which pull request the run is about is what the event says, not what the data says.
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: |
-          id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
-          git config user.name "${APP_SLUG}[bot]"
-          git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          node .claude-marketplace/plugins/dependency-updater/scripts/publish.ts --pull-request "${PULL_REQUEST}"
