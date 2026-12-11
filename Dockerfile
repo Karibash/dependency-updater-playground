@@ -1,4 +1,4 @@
-FROM node:22.24.0-alpine AS builder
+FROM node:26.15.0-alpine AS builder
 
 WORKDIR /app
 COPY . .
@@ -7,7 +7,7 @@ COPY . .
 RUN npm install --global pnpm@12.23.0 && pnpm install --frozen-lockfile --prod
 
 # The image the application runs on. The version of Node.js is part of the name of the image.
-FROM gcr.io/distroless/nodejs22-debian12:nonroot
+FROM gcr.io/distroless/nodejs26-debian13:nonroot
 
 WORKDIR /app
 COPY --from=builder /app .
